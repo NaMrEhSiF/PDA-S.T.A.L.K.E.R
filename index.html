@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>КПК Сталкера</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="КПК Сталкер">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 fill=%22black%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 stroke=%22%2300ff00%22 stroke-width=%224%22 fill=%22none%22/><path d=%22M 50 10 L 50 90 M 10 50 L 90 50%22 stroke=%22%2300ff00%22 stroke-width=%222%22/></svg>">
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <script src="https://unpkg.com"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00ff00;
+            overflow: hidden;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        body::after {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            aspect-ratio: auto;
+            background-size: 100% 4px, 6px 100%;
+            z-index: 99999;
+            pointer-events: none;
+        }
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            border: 2px solid #00ff00;
+            position: relative;
+            background-color: #051105;
+        }
+        #header {
+            height: 40px;
+            border-bottom: 2px solid #00ff00;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            font-weight: bold;
+            font-size: 12px;
+            text-shadow: 0 0 4px #00ff00;
+        }
+        #map {
+            flex: 1;
+            width: 100%;
+            background: #020a02;
+        }
+        .leaflet-container {
+            background: #020a02 !important;
+        }
+        .leaflet-vignette {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            box-shadow: inset 0 0 60px rgba(0,255,0,0.2);
+            z-index: 1000;
+            pointer-events: none;
+        }
+        .custom-grid {
+            width: 100%;
+            height: 100%;
+        }
+        #modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 320px;
+            background-color: #000;
+            border: 2px solid #00ff00;
+            z-index: 2000;
+            padding: 15px;
+            box-shadow: 0 0 15px rgba(0,255,0,0.5);
+        }
+        #modal h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .form-group {
+            margin-bottom: 10px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 10px;
+            margin-bottom: 3px;
+            text-transform: uppercase;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            background: #051105;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 5px;
+            font-size: 12px;
+            outline: none;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            box-shadow: 0 0 5px #00ff00;
+        }
+        .btn-row {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+        .btn {
+            background: #051105;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 6px 12px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .btn:active {
+            background: #00ff00;
+            color: #000;
+        }
+        .btn-danger {
+            border-color: #ff0000;
+            color: #ff0000;
+        }
+        .btn-danger:active {
+            background: #ff0000;
+            color: #000;
+        }
+        .pda-popup {
+            background: transparent;
+            border: none;
+        }
+        .pda-popup .leaflet-popup-content-wrapper {
+            background: #000 !important;
+            border: 1px solid #00ff00 !important;
+            color: #00ff00 !important;
+            font-family: 'Courier New', Courier, monospace !important;
+            border-radius: 0px !important;
+            padding: 5px !important;
+        }
+        .pda-popup .leaflet-popup-tip {
+            background: #000 !important;
+            border-left: 1px solid #00ff00 !important;
+            border-bottom: 1px solid #00ff00 !important;
+        }
+        .popup-content h4 {
+            font-size: 13px;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 3px;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        .popup-content p {
+            font-size: 11px;
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+        .popup-type {
+            font-size: 9px !important;
+            opacity: 0.7;
+            text-transform: uppercase;
+            margin-bottom: 4px !important;
+        }
+        .popup-tasks {
+            margin-top: 5px;
+            border-top: 1px dashed #00ff00;
+            padding-top: 5px;
+        }
+        .task-item {
+            display: flex;
+            align-items: center;
+            font-size: 11px;
+            margin-bottom: 3px;
+        }
+        .task-item input {
+            margin-right: 5px;
+            accent-color: #00ff00;
+        }
+        .popup-actions {
+            margin-top: 8px;
+            text-align: right;
+        }
+        .popup-del-btn {
+            font-size: 9px;
+            padding: 2px 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="header">
+        <span id="pda-status">СВЯЗЬ: ОФЛАЙН</span>
+        <span id="pda-coords">X: 0.00 Y: 0.00</span>
+    </div>
+    <div id="map"></div>
+    <div class="leaflet-vignette"></div>
+</div>
+
+<div id="modal">
+    <h3>НОВАЯ МЕТКА</h3>
+    <div class="form-group">
+        <label>Название</label>
+        <input type="text" id="obj-title" autocomplete="off">
+    </div>
+    <div class="form-group">
+        <label>Тип объекта</label>
+        <select id="obj-type">
+            <option value="anomaly">Аномалия</option>
+            <option value="stash">Тайник</option>
+            <option value="base">База</option>
+            <option value="target">Цель</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>Описание</label>
+        <textarea id="obj-desc" rows="2"></textarea>
+    </div>
+    <div class="form-group">
+        <label>Задача 1</label>
+        <input type="text" id="obj-task1" autocomplete="off">
+    </div>
+    <div class="form-group">
+        <label>Задача 2</label>
+        <input type="text" id="obj-task2" autocomplete="off">
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-danger" id="btn-cancel">Отмена</button>
+        <button class="btn" id="btn-save">Запись</button>
+    </div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playPdaSound(freq, duration) {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    document.addEventListener('click', () => {
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    });
+
+    let map;
+    let markersData = JSON.parse(localStorage.getItem('stalker_markers') || '[]');
+    let activeMarkers = {};
+    let userMarker = null;
+    let clickCoords = null;
+    let initialGeo = null;
+
+    const mapCenter =;
+    map = L.map('map', {
+        crs: L.CRS.Simple,
+        center: mapCenter,
+        zoom: 2,
+        minZoom: 0,
+        maxZoom: 5,
+        attributionControl: false,
+        zoomControl: false
+    });
+
+    const svgGrid = `
+    <svg xmlns="http://w3.org" width="200" height="200">
+        <defs>
+            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#00ff00" stroke-width="0.5" opacity="0.15"/>
+            </pattern>
+            <pattern id="main-grid" width="200" height="200" patternUnits="userSpaceOnUse">
+                <rect width="200" height="200" fill="url(#grid)"/>
+                <path d="M 200 0 L 0 0 0 200" fill="none" stroke="#00ff00" stroke-width="1.5" opacity="0.4"/>
+            </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#main-grid)" />
+    </svg>`;
+
+    const gridUrl = "data:image/svg+xml;utf8," + encodeURIComponent(svgGrid);
+    const bounds = [[-10000, -10000], [10000, 10000]];
+    L.imageOverlay(gridUrl, bounds).addTo(map);
+    map.setMaxBounds(bounds);
+
+    function getMarkerIcon(type) {
+        let color = '#00ff00';
+        if (type === 'anomaly') color = '#ff9900';
+        if (type === 'stash') color = '#ffff00';
+        if (type === 'target') color = '#ff0000';
+        if (type === 'base') color = '#00ffff';
+
+        return L.divIcon({
+            className: 'custom-pda-icon',
+            html: `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://w3.org">
+                    <circle cx="12" cy="12" r="6" fill="none" stroke="${color}" stroke-width="2"/>
+                    <circle cx="12" cy="12" r="1.5" fill="${color}"/>
+                   </svg>`,
+            iconSize:,
+            iconAnchor: [12, 12]
+        });
+    }
+
+    function getUserIcon() {
+        return L.divIcon({
+            className: 'user-pda-icon',
+            html: `<svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://w3.org">
+                    <circle cx="15" cy="15" r="8" fill="none" stroke="#00ff00" stroke-width="2">
+                        <animate attributeName="r" values="6;11;6" dur="2s" repeatCount="indefinite"/>
+                        <animate attributeName="opacity" values="1;0.2;1" dur="2s" repeatCount="indefinite"/>
+                    </circle>
+                    <circle cx="15" cy="15" r="3" fill="#00ff00"/>
+                   </svg>`,
+            iconSize:,
+            iconAnchor: [15, 15]
+        });
+    }
+
+    function saveData() {
+        localStorage.setItem('stalker_markers', JSON.stringify(markersData));
+    }
+
+    function renderMarker(data) {
+        const marker = L.marker([data.y, data.x], { icon: getMarkerIcon(data.type) });
+        
+        const typeLabels = {
+            anomaly: 'Аномалия',
+            stash: 'Тайник',
+            base: 'База Сталкеров',
+            target: 'Цель Контракта'
+        };
+
+        const popupDiv = document.createElement('div');
+        popupDiv.className = 'popup-content';
+        
+        let tasksHtml = '';
+        if (data.task1) {
+            tasksHtml += `
+                <div class="task-item">
+                    <input type="checkbox" id="t1-${data.id}" ${data.t1Done ? 'checked' : ''}>
+                    <label for="t1-${data.id}">${data.task1}</label>
+                </div>`;
+        }
+        if (data.task2) {
+            tasksHtml += `
+                <div class="task-item">
+                    <input type="checkbox" id="t2-${data.id}" ${data.t2Done ? 'checked' : ''}>
+                    <label for="t2-${data.id}">${data.task2}</label>
+                </div>`;
+        }
+
+        popupDiv.innerHTML = `
+            <div class="popup-type">${typeLabels[data.type]}</div>
+            <h4>${data.title || 'Без названия'}</h4>
+            <p>${data.desc || 'Нет описания.'}</p>
+            ${tasksHtml ? `<div class="popup-tasks">${tasksHtml}</div>` : ''}
+            <div class="popup-actions">
+                <button class="btn btn-danger popup-del-btn" id="del-${data.id}">Удалить</button>
+            </div>
+        `;
+
+        if (data.task1) {
+            const chk1 = popupDiv.querySelector(`#t1-${data.id}`);
+            chk1.addEventListener('change', (e) => {
+                playPdaSound(1200, 0.05);
+                data.t1Done = e.target.checked;
+                saveData();
+            });
+        }
+        if (data.task2) {
+            const chk2 = popupDiv.querySelector(`#t2-${data.id}`);
+            chk2.addEventListener('change', (e) => {
+                playPdaSound(1200, 0.05);
+                data.t2Done = e.target.checked;
+                saveData();
+            });
+        }
+
+        popupDiv.querySelector(`#del-${data.id}`).addEventListener('click', () => {
+            playPdaSound(400, 0.2);
+            map.removeLayer(marker);
+            markersData = markersData.filter(m => m.id !== data.id);
+            saveData();
+            delete activeMarkers[data.id];
+        });
+
+        marker.bindPopup(popupDiv, { className: 'pda-popup', minWidth: 200 });
+        marker.addTo(map);
+        activeMarkers[data.id] = marker;
+    }
+
+    markersData.forEach(m => renderMarker(m));
+
+    map.on('click', (e) => {
+        playPdaSound(800, 0.05);
+        clickCoords = e.latlng;
+        document.getElementById('obj-title').value = '';
+        document.getElementById('obj-desc').value = '';
+        document.getElementById('obj-task1').value = '';
+        document.getElementById('obj-task2').value = '';
+        document.getElementById('modal').style.display = 'block';
+    });
+
+    document.getElementById('btn-cancel').addEventListener('click', () => {
+        playPdaSound(600, 0.08);
+        document.getElementById('modal').style.display = 'none';
+    });
+
+    document.getElementById('btn-save').addEventListener('click', () => {
+        const title = document.getElementById('obj-title').value.trim();
+        const type = document.getElementById('obj-type').value;
+        const desc = document.getElementById('obj-desc').value.trim();
+        const task1 = document.getElementById('obj-task1').value.trim();
+        const task2 = document.getElementById('obj-task2').value.trim();
+
+        const newMarkerData = {
+            id: Date.now().toString(),
+            x: clickCoords.lng,
+            y: clickCoords.lat,
+            title: title,
+            type: type,
+            desc: desc,
+            task1: task1,
+            task2: task2,
+            t1Done: false,
+            t2Done: false
+        };
+
+        markersData.push(newMarkerData);
+        saveData();
+        renderMarker(newMarkerData);
+        playPdaSound(1000, 0.15);
+        document.getElementById('modal').style.display = 'none';
+    });
+
+    function getDistanceInMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
+    if ('geolocation' in navigator) {
+        navigator.geolocation.watchPosition((position) => {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            
+            document.getElementById('pda-status').innerText = 'СВЯЗЬ: ОНЛАЙН';
+
+            if (!initialGeo) {
+                initialGeo = { lat, lon };
+                if (userMarker) map.removeLayer(userMarker);
+                userMarker = L.marker([0, 0], { icon: getUserIcon() }).addTo(map);
+                map.setView([0, 0], 3);
+            } else {
+                const deltaX = getDistanceInMeters(initialGeo.lat, initialGeo.lon, initialGeo.lat, lon) * (lon > initialGeo.lon ? 1 : -1);
+                const deltaY = getDistanceInMeters(initialGeo.lat, initialGeo.lon, lat, initialGeo.lon) * (lat > initialGeo.lat ? 1 : -1);
+                
+                if (userMarker) {
+                    userMarker.setLatLng([deltaY, deltaX]);
+                }
+                document.getElementById('pda-coords').innerText = `X: ${deltaX.toFixed(1)} Y: ${deltaY.toFixed(1)}`;
+            }
+        }, (error) => {
+            document.getElementById('pda-status').innerText = 'GPS ОШИБКА';
+        }, {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 10000
+        });
+    } else {
+        document.getElementById('pda-status').innerText = 'НЕТ GPS ЧИПА';
+    }
